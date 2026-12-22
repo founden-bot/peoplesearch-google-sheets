@@ -2,8 +2,10 @@
 
 The spreadsheet add-ons of [PeopleSearch.im](https://peoplesearch.im): work emails and LinkedIn profiles for the people in a sheet, and new people from a plain description. One panel, two spreadsheet apps.
 
-- [Excel](https://peoplesearch.im/excel): works today in Excel on the web from its file, with the steps on that page.
+- [Excel](https://peoplesearch.im/excel)
 - [Google Sheets](https://peoplesearch.im/google-sheets)
+
+Neither is in its store yet.
 
 ## What is where
 
