@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--HEAD-->
 <base target="_blank">
 <style>/*CSS*/</style>
 </head>
@@ -22,7 +24,8 @@
     <p class="soft">Connect a PeopleSearch.im account to start. A new account is free and comes with credits to try it on your own list.</p>
     <div class="stack">
       <button class="main" id="connect-go">Connect PeopleSearch.im</button>
-      <p class="soft small" id="connect-wait" hidden>Finish in the tab that opened. This panel continues by itself. <button class="link" id="connect-again">Open it again</button></p>
+      <p class="error" id="connect-error" role="alert" hidden></p>
+      <p class="soft small" id="connect-wait" hidden>Finish in the window that opened. This panel continues by itself. <button class="link" id="connect-again">Open it again</button></p>
       <button class="link" id="key-show">Use an API key instead</button>
     </div>
     <form id="key-form" hidden>
@@ -82,7 +85,7 @@
 
   <footer id="footer" hidden>
     <button class="link" id="refresh">Read the sheet again</button>
-    <a href="https://peoplesearch.im/google-sheets">Help</a>
+    <a id="help" href="https://peoplesearch.im/support">Help</a>
     <button class="link" id="disconnect">Disconnect</button>
   </footer>
 </main>
