@@ -141,13 +141,14 @@ var PeopleCore = (function () {
     return sorted[sorted.length - 1] || null;
   }
 
-  /** The payment link an answer carries for this account (it opens payment with no sign-in), for the given pack. */
-  function buyLink(text, packId) {
+  /** The payment link an answer carries for this account (it opens payment with no sign-in), for the given pack, marked
+   *  with the spreadsheet app it is shown in. */
+  function buyLink(text, packId, via) {
     var m = /https:\/\/peoplesearch\.im\/buy\?[^\s"<>]+/.exec(text || '');
     if (!m) return null;
     var url = m[0].replace(/[.,)]+$/, '');
     if (packId) url = /([?&])pack=[^&]*/.test(url) ? url.replace(/([?&])pack=[^&]*/, '$1pack=' + packId) : url + '&pack=' + packId;
-    return url.replace(/([?&])via=[^&]*/, '$1via=sheets');
+    return via ? url.replace(/([?&])via=[^&]*/, '$1via=' + via) : url;
   }
 
   function peopleRows(profiles, withEmails) {
