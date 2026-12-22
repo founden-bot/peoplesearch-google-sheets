@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>acac874d-a550-4c03-804c-827b64aaec68</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>PeopleSearch.im</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Work Email and Profile Finder"/>
+  <Description DefaultValue="Finds the work email or LinkedIn profile of each person in your list, beside their row, and builds a new list of people from a plain description."/>
+  <IconUrl DefaultValue="https://peoplesearch.im/excel-addin/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://peoplesearch.im/excel-addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://peoplesearch.im/excel"/>
+  <AppDomains>
+    <AppDomain>https://peoplesearch.im</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="ExcelApi" MinVersion="1.9"/>
+      <Set Name="DialogApi" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://peoplesearch.im/excel-addin/panel.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="Start.Title"/>
+            <Description resid="Start.Text"/>
+            <LearnMoreUrl resid="Help.Url"/>
+          </GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="PeopleSearch.Group">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="PeopleSearch.Open">
+                  <Label resid="Button.Label"/>
+                  <Supertip>
+                    <Title resid="Button.Label"/>
+                    <Description resid="Button.Tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16"/>
+                    <bt:Image size="32" resid="Icon.32"/>
+                    <bt:Image size="80" resid="Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>PeopleSearch.Panel</TaskpaneId>
+                    <SourceLocation resid="Panel.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="https://peoplesearch.im/excel-addin/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="https://peoplesearch.im/excel-addin/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="https://peoplesearch.im/excel-addin/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Panel.Url" DefaultValue="https://peoplesearch.im/excel-addin/panel.html"/>
+        <bt:Url id="Help.Url" DefaultValue="https://peoplesearch.im/excel"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="PeopleSearch.im"/>
+        <bt:String id="Button.Label" DefaultValue="Find emails"/>
+        <bt:String id="Start.Title" DefaultValue="Find emails for your list"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Button.Tip" DefaultValue="Find work emails and LinkedIn profiles for the people in this sheet, or add new people from a description."/>
+        <bt:String id="Start.Text" DefaultValue="Open the panel with Find emails on the Home tab, choose your columns and start."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
