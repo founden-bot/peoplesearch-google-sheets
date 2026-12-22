@@ -44,6 +44,6 @@ test("our answer columns are only the whole block, never one heading of the user
 test("the pack covers what is missing and the payment link carries it", () => {
   const packs = [{ id: "scale", credits: 1800 }, { id: "starter", credits: 100 }, { id: "starter19", credits: 500 }];
   assert.equal(C.packFor(packs, 101).id, "starter19"); assert.equal(C.packFor(packs, 9000).id, "scale"); assert.equal(C.packFor([], 5), null);
-  assert.equal(C.buyLink("give this link: https://peoplesearch.im/buy?pack=starter19&t=a.b.c-_&via=chat Then", "scale"), "https://peoplesearch.im/buy?pack=scale&t=a.b.c-_&via=sheets");
+  assert.equal(C.buyLink("give this link: https://peoplesearch.im/buy?pack=starter19&t=a.b.c-_&via=chat Then", "scale", "sheets"), "https://peoplesearch.im/buy?pack=scale&t=a.b.c-_&via=sheets");
   assert.equal(C.buyLink("see https://peoplesearch.im/pricing"), null);
 });
