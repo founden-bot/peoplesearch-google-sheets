@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-/** Runs dist/Sidebar.html with dist/Code.gs over a spreadsheet in memory (fake-google.js) in a real browser.
- *  `node test/panel.mjs` answers from a stand-in service; `--live <key>` asks the live one (spends that account's credits).
+/** Runs the panel over a spreadsheet in memory in a real browser, as Google Sheets has it (dist/Sidebar.html with
+ *  dist/Code.gs, fake-google.js) and as Excel has it (public/excel-addin/panel.html, fake-excel.js).
+ *  `node test/panel.mjs` answers from a stand-in service; `--live` asks the live one with PEOPLESEARCH_KEY (spends that
+ *  account's credits), in Sheets or with `--excel` in Excel.
  *  Screenshots go to $SHOTS (default: no pictures). Needs Playwright (~/.founden-tools). */
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -11,13 +13,21 @@ const live = process.argv.includes("--live") ? process.env.PEOPLESEARCH_KEY : nu
 const shots = process.env.SHOTS;
 const BUY = "https://peoplesearch.im/buy?pack=starter19&t=x.y.z&via=chat";
 const browser = await chromium.launch();
+const setup = "\n;fake.open('Leads',__setup.rows);if(__setup.connection)(window.Excel?localStorage.setItem('part-peoplesearch-connection',JSON.stringify(__setup.connection)):fake.props.connection=JSON.stringify(__setup.connection));";
+const pages = {
+  sheets: () => read("../dist/Sidebar.html").replace("<style>", () => `<script>${read("./fake-google.js")}${setup}</script><script>${read("../dist/Code.gs")}</script><style>`),
+  excel: () => read("../../../apps/app/public/excel-addin/panel.html").replace('<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>', () => `<script>${read("./fake-google.js")}delete window.google;</script><script>${read("./fake-excel.js")}${setup}</script>`),
+};
+let app = process.argv.includes("--excel") ? "excel" : "sheets";
 
 async function open({ rows, connection = { kind: "key", key: live || "sk_sift_test" }, service }) {
   const page = await browser.newPage({ viewport: { width: 300, height: 760 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  page.setDefaultTimeout(15000);
   page.on("dialog", (d) => { errors.push("dialog " + d.message()); d.dismiss(); });
-  await page.route("https://sheet.test/", (r) => r.fulfill({ contentType: "text/html", body: read("../dist/Sidebar.html").replace("<style>", () => `<script>${read("./fake-google.js")}\n;window.__setup=${JSON.stringify({ rows, connection })};fake.open("Leads",__setup.rows);if(__setup.connection)fake.props.connection=JSON.stringify(__setup.connection);</script><script>${read("../dist/Code.gs")}</script><style>`) }));
+  const html = pages[app]().replace("<script>", () => `<script>window.__setup=${JSON.stringify({ rows, connection }).replace(/</g, "\\u003c")};</script><script>`);
+  await page.route("https://sheet.test/", (r) => r.fulfill({ contentType: "text/html", body: html }));
   const calls = [];
   if (service) await page.route("https://peoplesearch.im/**", async (r) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "*" };
@@ -33,7 +43,22 @@ async function open({ rows, connection = { kind: "key", key: live || "sk_sift_te
   await page.goto("https://sheet.test/");
   const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
   const sheet = (i = 0) => page.evaluate((n) => fake.book.sheets[n]?.rows, i);
-  return { page, errors, calls, shot, sheet, wide: () => page.evaluate(() => document.documentElement.scrollWidth) };
+  /** The connection as the app keeps it, and what finishes a sign-in there. */
+  const excel = app === "excel";
+  const kept = () => page.evaluate((x) => (x ? localStorage.getItem("part-peoplesearch-connection") : fake.props.connection) ?? null, excel);
+  const signIn = async () => {
+    if (!excel) await page.evaluate(() => { window.startConnection = () => "https://sheet.test/none"; let n = 0; window.takeCode = () => (++n < 2 ? null : { code: "c", verifier: "v", redirectUri: "r", clientId: "id" }); });
+    await page.click("#connect-go");
+    if (!excel) return;
+    await page.waitForFunction(() => window.fake.dialog);
+    const asked = new URL(await page.evaluate(() => fake.dialog.url));
+    assert.equal(asked.origin + asked.pathname, "https://peoplesearch.im/oauth/authorize");
+    assert.equal(asked.searchParams.get("redirect_uri"), "https://peoplesearch.im/excel-addin/connected.html");
+    assert.match(asked.searchParams.get("code_challenge"), /^[\w-]{43}$/);
+    await page.evaluate((m) => fake.dialog.send(m), "code=c&state=" + asked.searchParams.get("state"));
+    assert.equal(await page.evaluate(() => fake.dialog.closed), true);
+  };
+  return { page, errors, calls, shot, sheet, kept, signIn, via: excel ? "excel" : "sheets", client: excel ? "peoplesearch-excel" : "peoplesearch-google-sheets", wide: () => page.evaluate(() => document.documentElement.scrollWidth) };
 }
 const LIST = [["Full name", "Company", "Location"], ["Ana Cruz", "acme.com", "Lisbon"], ["Bo Li", "beta.io", "Oslo"], ["Ana Cruz", "acme.com", "Lisbon"], ["Cy", "gamma.dev", ""], ["Di Yu", "delta.org", "Rome"]];
 const emailRows = (people, balance, stopFrom = 99) => ({ data: { balance, results: people.map((x, i) => i >= stopFrom ? { ...x, state: "stopped" } : x.company_or_domain === "beta.io" ? { ...x, state: "none" } : { ...x, state: "found", email: "a@" + x.company_or_domain, confidence: "Likely", linkedinUrl: "https://www.linkedin.com/in/x" }) } });
@@ -52,6 +77,7 @@ const scenarios = {
     assert.deepEqual(rows[1], ["Ana Cruz", "acme.com", "Lisbon", "a@acme.com", "Likely", "https://www.linkedin.com/in/x"]);
     assert.equal(rows[2][4], "No email found"); assert.equal(rows[3][3], "a@acme.com"); assert.equal(rows[4].length <= 3 || !rows[4][4], true);
     assert.equal(t.calls.find((c) => c.name === "find_work_emails").arguments.people.length, 3, "the repeated person is asked once");
+    assert.equal(t.calls.find((c) => c.name === "find_work_emails")._meta["io.modelcontextprotocol/clientInfo"].name, t.client);
     await t.page.click("#again");
     await t.page.getByText("Every person here already has an answer.").waitFor();
     assert.equal(await t.page.locator("#go").isDisabled(), true);
@@ -66,7 +92,7 @@ const scenarios = {
     await t.page.locator("#pay").waitFor();
     await t.shot("4-out-of-credits");
     assert.match(await t.page.locator("#pay-link").innerText(), /Get 500 credits for \$19/);
-    assert.equal(await t.page.locator("#pay-link").getAttribute("href"), "https://peoplesearch.im/buy?pack=starter19&t=x.y.z&via=sheets");
+    assert.equal(await t.page.locator("#pay-link").getAttribute("href"), "https://peoplesearch.im/buy?pack=starter19&t=x.y.z&via=" + t.via);
     assert.equal(await t.page.locator("#done-title").innerText(), "2 emails found");
     balance = 500;
     await t.page.click("#resume");
@@ -127,14 +153,13 @@ const scenarios = {
     } });
     await t.page.locator("#connect").waitFor();
     await t.shot("7-connect");
-    await t.page.evaluate(() => { window.startConnection = () => "https://sheet.test/none"; let n = 0; window.takeCode = () => (++n < 2 ? null : { code: "c", verifier: "v", redirectUri: "r", clientId: "id" }); });
-    await t.page.click("#connect-go");
+    await t.signIn();
     await t.page.getByText("4 people to look up").waitFor();
     assert.equal(tokens, 2);
-    assert.equal(JSON.parse(await t.page.evaluate(() => fake.props.connection)).refresh, "rt2");
+    assert.equal(JSON.parse(await t.kept()).refresh, "rt2");
     await t.page.click("#disconnect");
     await t.page.locator("#connect").waitFor();
-    assert.equal(await t.page.evaluate(() => fake.props.connection ?? null), null);
+    assert.equal(await t.kept(), null);
     return t;
   },
   async "says so when the service is away, and when a key is refused"() {
@@ -161,10 +186,13 @@ if (live) {
   assert.deepEqual(t.errors, []);
 } else {
   let bad = 0;
-  await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
-    try { const t = await run(); assert.deepEqual(t.errors, []); assert.ok((await t.wide()) <= 300, "wider than the panel"); console.log("ok  " + name); }
-    catch (e) { bad++; console.log("BAD " + name + "\n    " + String(e.message).slice(0, 600)); }
-  }));
+  for (app of ["sheets", "excel"]) {
+    const here = app;
+    await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+      try { const t = await run(); assert.deepEqual(t.errors, []); assert.ok((await t.wide()) <= 300, "wider than the panel"); console.log(`ok  ${here}: ${name}`); }
+      catch (e) { bad++; for (const p of browser.contexts().flatMap((c) => c.pages())) { const said = await p.locator("#work-error:visible, #connect-error:visible").allInnerTexts().catch(() => []); if (said.length) console.log("    the panel says: " + said); } console.log(`BAD ${here}: ${name}\n    ` + String(e.stack || e).slice(0, 700)); }
+    }));
+  }
   process.exitCode = bad ? 1 : 0;
 }
 await browser.close();
