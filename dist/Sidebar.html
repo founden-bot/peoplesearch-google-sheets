@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_blank">
 <style>:root { --ink: #1b2340; --soft: #5b6478; --line: #dfe3ea; --pale: #f4f6fa; --blue: #0066ff; --blue-dark: #0052cc; --red: #b3261e; }
 * { box-sizing: border-box; }
@@ -64,7 +65,8 @@ footer .link { font-size: 12px; }
     <p class="soft">Connect a PeopleSearch.im account to start. A new account is free and comes with credits to try it on your own list.</p>
     <div class="stack">
       <button class="main" id="connect-go">Connect PeopleSearch.im</button>
-      <p class="soft small" id="connect-wait" hidden>Finish in the tab that opened. This panel continues by itself. <button class="link" id="connect-again">Open it again</button></p>
+      <p class="error" id="connect-error" role="alert" hidden></p>
+      <p class="soft small" id="connect-wait" hidden>Finish in the window that opened. This panel continues by itself. <button class="link" id="connect-again">Open it again</button></p>
       <button class="link" id="key-show">Use an API key instead</button>
     </div>
     <form id="key-form" hidden>
@@ -124,7 +126,7 @@ footer .link { font-size: 12px; }
 
   <footer id="footer" hidden>
     <button class="link" id="refresh">Read the sheet again</button>
-    <a href="https://peoplesearch.im/google-sheets">Help</a>
+    <a id="help" href="https://peoplesearch.im/support">Help</a>
     <button class="link" id="disconnect">Disconnect</button>
   </footer>
 </main>
@@ -271,13 +273,14 @@ var PeopleCore = (function () {
     return sorted[sorted.length - 1] || null;
   }
 
-  /** The payment link an answer carries for this account (it opens payment with no sign-in), for the given pack. */
-  function buyLink(text, packId) {
+  /** The payment link an answer carries for this account (it opens payment with no sign-in), for the given pack, marked
+   *  with the spreadsheet app it is shown in. */
+  function buyLink(text, packId, via) {
     var m = /https:\/\/peoplesearch\.im\/buy\?[^\s"<>]+/.exec(text || '');
     if (!m) return null;
     var url = m[0].replace(/[.,)]+$/, '');
     if (packId) url = /([?&])pack=[^&]*/.test(url) ? url.replace(/([?&])pack=[^&]*/, '$1pack=' + packId) : url + '&pack=' + packId;
-    return url.replace(/([?&])via=[^&]*/, '$1via=sheets');
+    return via ? url.replace(/([?&])via=[^&]*/, '$1via=' + via) : url;
   }
 
   function peopleRows(profiles, withEmails) {
@@ -310,9 +313,26 @@ var Host = (function () {
       });
     };
   }
-  var host = {};
-  ['readSheet', 'readRows', 'answerColumns', 'writeAnswers', 'addTab', 'getConnection', 'saveConnection', 'clearConnection', 'startConnection', 'takeCode']
+  var host = { client: 'peoplesearch-google-sheets', via: 'sheets', help: 'https://peoplesearch.im/google-sheets' };
+  ['readSheet', 'readRows', 'answerColumns', 'writeAnswers', 'addTab', 'getConnection', 'saveConnection', 'clearConnection']
     .forEach(function (name) { host[name] = call(name); });
+
+  /** Connects a PeopleSearch.im account in a new browser tab, which Google brings back to finishConnection (Code.gs), and
+   *  waits here for the code. null when nobody finished within a quarter of an hour, or when asked again meanwhile. */
+  var waiting = 0;
+  host.authorize = async function () {
+    var mine = ++waiting;
+    // Opened inside the click, so the browser lets it through; its address follows.
+    var tab = window.open('about:blank', '_blank');
+    var url = await call('startConnection')();
+    if (tab) { try { tab.opener = null; } catch (e) { /* stays */ } tab.location.href = url; } else window.open(url, '_blank');
+    for (var i = 0; i < 400 && mine === waiting; i++) {
+      await new Promise(function (r) { setTimeout(r, i < 60 ? 1500 : 3000); });
+      var got = await call('takeCode')().catch(function () { return null; });
+      if (got && mine === waiting) return got;
+    }
+    return null;
+  };
   return host;
 })();
 </script>
@@ -325,7 +345,7 @@ var Host = (function () {
  */
 (function () {
   var SITE = 'https://peoplesearch.im';
-  var CLIENT = { name: 'peoplesearch-google-sheets', version: '1.0.0' };
+  var CLIENT = { name: Host.client, version: '1.0.0' };
   var Core = PeopleCore;
   var $ = function (id) { return document.getElementById(id); };
   var state = { connection: null, balance: null, sheet: null, plan: null, packs: [], buyText: '', matches: null, stop: false, readAt: 0, screen: 'loading', outColumns: null };
@@ -417,24 +437,18 @@ var Host = (function () {
     await readSheet();
   }
 
-  var waiting = 0;
+  var attempts = 0;
   async function connect() {
-    var mine = ++waiting;
-    // Opened inside the click, so the browser lets it through; its address follows.
-    var tab = window.open('about:blank', '_blank');
+    var mine = ++attempts;
     $('connect-wait').hidden = false;
-    var url = await Host.startConnection();
-    if (tab) { try { tab.opener = null; } catch (e) { /* stays */ } tab.location.href = url; } else window.open(url, '_blank');
-    for (var i = 0; i < 400 && mine === waiting && !state.connection; i++) {
-      await wait(i < 60 ? 1500 : 3000);
-      var got = await Host.takeCode().catch(function () { return null; });
-      if (got && mine === waiting) {
-        await tokens({ grant_type: 'authorization_code', code: got.code, code_verifier: got.verifier, redirect_uri: got.redirectUri, client_id: got.clientId });
-        $('connect-wait').hidden = true;
-        await enter();
-        return;
-      }
-    }
+    var got = null;
+    try { got = await Host.authorize(); } catch (e) { if (mine === attempts) { $('connect-wait').hidden = true; $('connect-error').textContent = e.message || String(e); $('connect-error').hidden = false; } return; }
+    if (mine !== attempts || state.connection) return;
+    $('connect-wait').hidden = true;
+    if (!got) return;
+    $('connect-error').hidden = true;
+    await tokens({ grant_type: 'authorization_code', code: got.code, code_verifier: got.verifier, redirect_uri: got.redirectUri, client_id: got.clientId });
+    await enter();
   }
 
   /* ------------------------------------------------------------ choosing */
@@ -457,7 +471,7 @@ var Host = (function () {
     var sheet = await Host.readSheet();
     var same = keep && before && before.id === sheet.id && JSON.stringify(before.columns) === JSON.stringify(sheet.columns);
     state.sheet = sheet;
-    var n = sheet.selection ? sheet.selection.to - Math.max(sheet.selection.from, $('has-header').checked ? 2 : 1) + 1 : 0;
+    var n = sheet.selection ? Math.min(sheet.selection.to, sheet.lastRow) - Math.max(sheet.selection.from, $('has-header').checked ? 2 : 1) + 1 : 0;
     $('rows').options[1].textContent = n > 0 ? 'Selected rows (' + n.toLocaleString('en-US') + ')' : 'Selected rows';
     if (!same) {
       var guess = Core.guessColumns(sheet.columns, $('has-header').checked);
@@ -539,7 +553,7 @@ var Host = (function () {
 
   function offer(missing) {
     var pack = Core.packFor(state.packs, missing);
-    return { pack: pack, url: Core.buyLink(state.buyText, pack && pack.id) || SITE + '/pricing', label: pack ? 'Get ' + pack.credits.toLocaleString('en-US') + ' credits for $' + pack.priceUsd : 'Add credits' };
+    return { pack: pack, url: Core.buyLink(state.buyText, pack && pack.id, Host.via) || SITE + '/pricing', label: pack ? 'Get ' + pack.credits.toLocaleString('en-US') + ' credits for $' + pack.priceUsd : 'Add credits' };
   }
   function payLink(missing) {
     var o = offer(missing);
@@ -629,7 +643,7 @@ var Host = (function () {
     var set = function () {
       var o = offer(missing);
       $('pay-link').href = o.url; $('pay-link').textContent = o.label;
-      $('pay-other').href = Core.buyLink(state.buyText) || SITE + '/pricing';
+      $('pay-other').href = Core.buyLink(state.buyText, null, Host.via) || SITE + '/pricing';
     };
     set();
     if (!Core.buyLink(state.buyText)) { try { await readBalance(); } catch (e) { /* the pricing page stands */ } set(); }
@@ -698,13 +712,14 @@ var Host = (function () {
 
   function guarded(work) { return function (e) { if (e && e.preventDefault) e.preventDefault(); Promise.resolve(work(e)).catch(function (err) { if (state.screen === 'work' || state.screen === 'loading') { show(state.connection ? 'work' : 'connect'); } fail(err.message || String(err)); }); }; }
 
+  $('help').href = Host.help;
   $('connect-go').onclick = guarded(connect);
   $('connect-again').onclick = guarded(connect);
   $('key-show').onclick = function () { $('key-form').hidden = false; $('key-show').hidden = true; $('key').focus(); };
   $('key-form').onsubmit = guarded(async function () {
     var key = $('key').value.trim();
     if (!key) return;
-    waiting++;
+    attempts++;
     state.connection = { kind: 'key', key: key };
     await Host.saveConnection(state.connection);
     $('key').value = '';
