@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PeopleSearch.im</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>body { margin: 0; padding: 48px 24px; font: 17px/1.5 Arial, sans-serif; color: #1b2340; text-align: center; }</style>
+</head>
+<body>
+<p id="words">Connecting PeopleSearch.im...</p>
+<script>
+/* peoplesearch.im sends the user back here with a one-time code; the panel in Excel takes it and closes this window. */
+(function () {
+  var back = window.location.search.slice(1);
+  var ok = new URLSearchParams(back).has('code');
+  var say = function (text) { document.getElementById('words').textContent = text; };
+  window.history && window.history.replaceState && window.history.replaceState(null, '', window.location.pathname);
+  Office.onReady(function () {
+    try { Office.context.ui.messageParent(back || 'error=none'); } catch (e) { /* opened outside Excel */ }
+    setTimeout(function () { say(ok ? 'Almost there. Close this window and press Connect again if the panel in Excel does not continue.' : 'PeopleSearch.im was not connected. You can close this window.'); }, 2500);
+  });
+})();
+</script>
+</body>
+</html>
