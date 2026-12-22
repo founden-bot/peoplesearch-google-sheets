@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="16" fill="#0066FF"/><g stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round"><line x1="20" y1="44" x2="33" y2="20"/><line x1="33" y1="44" x2="46" y2="20"/></g></svg>
+    PeopleSearch.im
+  </div>
+  <div id="balance" aria-live="polite"></div>
+</header>
+
+<main>
+  <section id="loading"><p class="soft">Loading...</p></section>
+
+  <section id="connect" hidden>
+    <h1>Find work emails and LinkedIn profiles for your list</h1>
+    <p class="soft">Connect a PeopleSearch.im account to start. A new account is free and comes with credits to try it on your own list.</p>
+    <div class="stack">
+      <button class="main" id="connect-go">Connect PeopleSearch.im</button>
+      <p class="soft small" id="connect-wait" hidden>Finish in the tab that opened. This panel continues by itself. <button class="link" id="connect-again">Open it again</button></p>
+      <button class="link" id="key-show">Use an API key instead</button>
+    </div>
+    <form id="key-form" hidden>
+      <label class="field"><span>API key</span><input type="password" id="key" autocomplete="off" placeholder="sk_sift_..."></label>
+      <button type="submit">Save key</button>
+      <p class="soft small">Create one free at <a href="https://peoplesearch.im/developers">peoplesearch.im/developers</a>.</p>
+    </form>
+  </section>
+
+  <section id="work" hidden>
+    <div class="kinds" role="radiogroup" aria-label="What to find">
+      <label><input type="radio" name="kind" value="emails" checked> Work emails for my list</label>
+      <label><input type="radio" name="kind" value="profiles"> LinkedIn profiles for my list</label>
+      <label><input type="radio" name="kind" value="people"> New people from a description</label>
+    </div>
+
+    <div id="list-fields">
+      <label class="field"><span>Rows</span><select id="rows"><option value="all">All rows</option><option value="selected">Selected rows</option></select></label>
+      <label class="field"><span>Name (or first name)</span><select id="f-name"></select></label>
+      <label class="field"><span>Last name, if it has its own column</span><select id="f-last"></select></label>
+      <label class="field"><span id="company-label">Company or website</span><select id="f-company"></select></label>
+      <label class="field" id="url-field"><span>LinkedIn profile, if you have it</span><select id="f-url"></select></label>
+      <label class="check"><input type="checkbox" id="has-header" checked> The first row holds column names</label>
+    </div>
+
+    <form id="people-fields" hidden>
+      <label class="field"><span>Who are you looking for?</span><textarea id="who" maxlength="400" placeholder="Marketing directors at software companies in Berlin"></textarea></label>
+      <label class="field"><span>How many</span><select id="many"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label>
+      <label class="check"><input type="checkbox" id="with-emails" checked> With their work emails</label>
+    </form>
+
+    <div class="box" id="quote" aria-live="polite"></div>
+    <button class="main" id="go">Find emails</button>
+    <p class="error" id="work-error" role="alert" hidden></p>
+  </section>
+
+  <section id="running" hidden>
+    <h1 id="run-title"></h1>
+    <div class="bar" role="progressbar" aria-label="Progress"><i id="run-bar"></i></div>
+    <p class="soft" id="run-line" aria-live="polite"></p>
+    <p class="soft small">Keep this panel open. You can go on working in the sheet.</p>
+    <button id="stop">Stop</button>
+  </section>
+
+  <section id="finished" hidden>
+    <h1 id="done-title"></h1>
+    <p id="done-line"></p>
+    <div id="pay" class="stack" hidden>
+      <a class="main" id="pay-link" href="https://peoplesearch.im/pricing"></a>
+      <button id="resume">Continue where it stopped</button>
+      <p class="soft small">One payment, no subscription. <a id="pay-other" href="https://peoplesearch.im/pricing">See every pack</a></p>
+    </div>
+    <div class="stack" id="after">
+      <button class="main" id="again"></button>
+    </div>
+  </section>
+
+  <footer id="footer" hidden>
+    <button class="link" id="refresh">Read the sheet again</button>
+    <a href="https://peoplesearch.im/google-sheets">Help</a>
+    <button class="link" id="disconnect">Disconnect</button>
+  </footer>
+</main>
+<script>/*CORE*/</script>
+<script>/*HOST*/</script>
+<script>/*PANEL*/</script>
+</body>
+</html>
